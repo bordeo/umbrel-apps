@@ -37,7 +37,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: koush/scrypted:v0.147.0-noble-full@sha256:e78b4fcecdd6c61acaaf22b50ccef303c738da58cc0be57afdb116521df52296
+    image: koush/scrypted:v0.148.5-noble-full@sha256:555696966bf5240c7a9c5678099907f6825b4154f16ff9200058271a7a608ea9
     restart: unless-stopped
     network_mode: host
     # Upstream uses driver "none" to spare flash storage. Umbrel runs on SSD/NVMe,
