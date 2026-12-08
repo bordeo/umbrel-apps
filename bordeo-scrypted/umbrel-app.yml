@@ -4,7 +4,7 @@ name: Scrypted
 tagline: High-performance NVR and HomeKit video bridge
 icon: https://www.scrypted.app/img/logo.png
 category: automation
-version: "0.147.0"
+version: "0.148.16"
 port: 21080
 description: >-
   Scrypted is a high-performance home video integration platform and NVR with
@@ -39,8 +39,6 @@ path: ""
 defaultUsername: ""
 defaultPassword: ""
 torOnly: false
-releaseNotes: >-
-  Initial Bordeo packaging of Scrypted v0.147.0 (koush/scrypted
-  v0.147.0-noble-full). Host networking for HomeKit/mDNS, Ciao advertiser
-  (no host avahi changes), volume layout compatible with denny-scrypted
-  migration, and Umbrel-managed updates (no Watchtower / Docker socket).
+releaseNotes: |-
+  Scrypted 0.148.16 (v0.148.16-noble-full).
+  Image digest sha256:57ab5c6b015c9254a22e289c9c75be46a0a945212d9f121016edf51c22f3967b.
