@@ -4,7 +4,7 @@ name: Scrypted
 tagline: High-performance NVR and HomeKit video bridge
 icon: https://www.scrypted.app/img/logo.png
 category: automation
-version: "0.148.16"
+version: "0.149.0"
 port: 21080
 description: >-
   Scrypted is a high-performance home video integration platform and NVR with
@@ -40,5 +40,6 @@ defaultUsername: ""
 defaultPassword: ""
 torOnly: false
 releaseNotes: |-
-  Scrypted 0.148.16 (v0.148.16-noble-full).
-  Image digest sha256:57ab5c6b015c9254a22e289c9c75be46a0a945212d9f121016edf51c22f3967b.
+  Scrypted 0.149.0 (v0.149.0-noble-full).
+
+  Scrypted 0.149.0 (v0.149.0-noble-full). Image digest sha256:a070dab1a3fe886cbb6f2cb343f8e76dbbc261c8fc5ed78c3f1de5dd6c4b46a6.

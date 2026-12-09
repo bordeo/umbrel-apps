@@ -21,7 +21,7 @@ High-performance NVR / HomeKit video bridge ([Scrypted](https://www.scrypted.app
 
 | | |
 |---|---|
-| Image | `koush/scrypted:v0.148.16-noble-full` (pinned by tag **and** sha256 digest) |
+| Image | `koush/scrypted:v0.149.0-noble-full` (pinned by tag **and** sha256 digest) |
 | Flavour | `-noble-full` (current upstream `full` / `latest`; replaces older `-jammy-full`) |
 | Host HTTP | `11080` (`SCRYPTED_INSECURE_PORT`) |
 | Host HTTPS | `10443` (`SCRYPTED_SECURE_PORT`) |
