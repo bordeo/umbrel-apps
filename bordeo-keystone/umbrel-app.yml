@@ -1,0 +1,37 @@
+manifestVersion: 1
+id: bordeo-keystone
+name: Keystone
+tagline: AI search and detections for UniFi Protect
+icon: https://raw.githubusercontent.com/seeARMS/keystone/v0.1.14/docs/images/icon.png
+category: automation
+version: "0.1.14"
+port: 28088
+description: >-
+  Keystone acts as a virtual AI Key for UniFi Protect. It adds natural-language
+  footage search and supports optional event descriptions, face recognition,
+  license plate recognition, and a virtual AI Port.
+
+
+  After installation, set your Protect console's LAN IP in keystone.env on
+  your Umbrel, then stop and start the app before adopting the AI Key in
+  Protect. See the community store README for the file path and setup steps.
+
+
+  This package uses the upstream CPU image and runs on amd64 and arm64.
+  Keep Keystone and Protect on the same LAN for discovery. The AI Key and
+  search database require host TCP ports 8080 and 5432, plus UDP 10001 for
+  discovery. The optional AI Port also needs host TCP port 443.
+developer: seeARMS
+website: https://keystone.armstr.ng/
+submitter: bordeo
+submission: https://github.com/bordeo/umbrel-apps
+repo: https://github.com/seeARMS/keystone
+support: https://github.com/seeARMS/keystone/issues
+gallery:
+  - https://raw.githubusercontent.com/seeARMS/keystone/v0.1.14/docs/images/dashboard.png
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+torOnly: false
+releaseNotes: Initial community package using Keystone 0.1.14.

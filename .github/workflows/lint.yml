@@ -21,6 +21,8 @@ jobs:
             umbrel-app-store.yml \
             bordeo-scrypted/umbrel-app.yml \
             bordeo-scrypted/docker-compose.yml \
+            bordeo-keystone/umbrel-app.yml \
+            bordeo-keystone/docker-compose.yml \
             .github/compose.app-proxy.override.yml \
             .github/workflows/*.yml
 
@@ -38,3 +40,11 @@ jobs:
             config >/tmp/compose.resolved.yml
           echo "Resolved compose OK"
           head -n 60 /tmp/compose.resolved.yml
+      - name: Validate Keystone compose
+        env:
+          GATEWAY_IP: 10.21.0.1
+        run: |
+          APP_DATA_DIR="${GITHUB_WORKSPACE}/bordeo-keystone" docker compose \
+            -f bordeo-keystone/docker-compose.yml \
+            -f .github/compose.app-proxy.override.yml \
+            config --quiet

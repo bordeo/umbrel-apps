@@ -52,6 +52,42 @@ Documentation only — run these on your Umbrel host (SSH), not from this repo.
 
 Do not run both apps at once — both bind host ports `11080` / `10443`.
 
+### `bordeo-keystone` — Keystone
+
+[Keystone](https://keystone.armstr.ng/) provides a virtual AI Key for UniFi
+Protect. This package uses the upstream CPU image with bundled PostgreSQL
+on amd64 and arm64. For hardware requirements, see
+[Keystone's sizing guide](https://keystone.armstr.ng/docs/hardware/sizing/).
+
+1. Install **Keystone** from the Bordeo community store.
+2. On the Umbrel host, create
+   `<umbrel-data-root>/app-data/bordeo-keystone/data/keystone.env`
+   with the following line. Use your Protect console's LAN IPv4 address in
+   place of the example value. The Umbrel data root is often `~/umbrel`.
+
+   ```dotenv
+   KEYSTONE_CONTROLLER_HOST=192.168.1.10
+   ```
+
+3. Stop and start Keystone from its Umbrel app menu to load the file.
+4. In **UniFi Protect → UniFi Devices**, adopt the **AI Key** shown at your
+   Umbrel's LAN IP. Enable **Basic Understanding** under
+   **Settings → Intelligence**. The first run downloads models.
+   [Keystone's after-adoption guide](https://keystone.armstr.ng/docs/after-adoption/)
+   explains how to enable additional features.
+
+Keystone uses host networking for Protect discovery (UDP 10001), AI Key
+adoption (TCP 8080), and Find Anything (TCP 5432). These ports must be free.
+The optional virtual AI Port is off by default and requires TCP 443, which
+may already be occupied on your Umbrel. See the
+[upstream port reference](https://keystone.armstr.ng/docs/networking/ports-and-vlans/).
+
+The **Open** button uses Umbrel authentication on port 28088. The dashboard
+listens on port 18088 on Umbrel's internal Docker gateway. Database files,
+adoption state, and the generated `config.yaml` live in the app's `data`
+directory. Configure optional features in `config.yaml`, then stop and start
+the app.
+
 ## Automation
 
 ### Lint CI (`.github/workflows/lint.yml`)

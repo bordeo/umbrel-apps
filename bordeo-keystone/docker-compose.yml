@@ -1,0 +1,22 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: ${GATEWAY_IP}
+      APP_PORT: 18088
+
+  server:
+    image: ghcr.io/seearms/keystone-aio:0.1.14@sha256:3020b4abd8209ea5db72a8ca84cfc15da5a422fe619fae93f432135dd318785d
+    restart: unless-stopped
+    # Protect discovers Keystone on the LAN and expects fixed ports.
+    network_mode: host
+    env_file:
+      - ${APP_DATA_DIR}/data/defaults.env
+      - path: ${APP_DATA_DIR}/data/keystone.env
+        required: false
+    environment:
+      # Keystone's dashboard has no login. Bind only to Umbrel's Docker
+      # gateway and let Umbrel authenticate dashboard requests.
+      KEYSTONE_WEB_BIND_HOST: ${GATEWAY_IP}
+      KEYSTONE_WEB_PORT: "18088"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
