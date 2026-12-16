@@ -40,5 +40,19 @@ defaultUsername: ""
 defaultPassword: ""
 torOnly: false
 releaseNotes: |-
-  Scrypted 0.151.0 (v0.151.0-noble-full).
-  Image digest sha256:ae9f3de631d1e0946ca0c5603de3023b1d5c0a8b6aa63559a868c0758fef2ff5.
+  Scrypted 0.151.0: changes since 0.148.16
+
+  0.149.0:
+  - Server: always verify cluster worker address and port
+  - Server: plugin consoles now use authenticated RPC instead of unauthenticated sockets (read, write, teardown and backlog fixes)
+
+  0.149.1:
+  - WebRTC: fix duplicate mid
+  - Reolink: log in again when the camera rejects a token with -104 (#2270)
+  - ONVIF: keep the backchannel RTSP session alive during intercom (#2273)
+  - WebRTC: fix HKSV3 crash
+  - HomeKit: missing hap commits
+
+  0.150.0, 0.151.0: version bump only, no additional changes.
+
+  Source: https://github.com/koush/scrypted/compare/97b35f2dd1cc...fbe9c318ce3c

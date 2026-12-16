@@ -107,6 +107,11 @@ When at least one update qualifies, the workflow puts all eligible updates toget
 
 - bumps the image tag **and** sha256 digest in the app's `docker-compose.yml`
 - bumps `version` and refreshes `releaseNotes` in the app's `umbrel-app.yml`
+- writes a changelog into `releaseNotes`, covering every version between the current pin and the new one, with a link to the source:
+  - **Scrypted** publishes no curated server changelog, so it is built from the `koush/scrypted` commit messages between the two releases (release commits are identified by the `gitHead` of each `@scrypted/server` npm release), grouped by version, without release-bump and housekeeping commits, plus a compare link.
+  - **Keystone** uses the original release notes from the `seeARMS/keystone` GitHub releases, shortened per release if several versions are included, plus a link to the release or compare page.
+
+  `python3 .github/scripts/update_apps.py --notes <scrypted|keystone> <from> <to>` prints the changelog for a version range without changing anything.
 
 Older open per-app update PRs (`chore/scrypted-*`, `chore/keystone-*`) are closed and their branches deleted.
 
