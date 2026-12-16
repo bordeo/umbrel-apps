@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Propose Umbrel app updates as pull requests.
 
-For each app (scrypted, keystone) this script:
-  1. reads the image pinned in <app>/docker-compose.yml,
-  2. looks up newer stable upstream releases and keeps only those that are at
-     least COOLDOWN_DAYS old,
-  3. opens (or refreshes) a PR on branch chore/<app>-<version> for the newest
-     eligible release, closing older open chore/<app>-* PRs.
+  1. for each app (scrypted, keystone), reads the image pinned in
+     <app>/docker-compose.yml and looks up newer stable upstream releases,
+  2. keeps only releases that are at least COOLDOWN_DAYS old,
+  3. puts the newest eligible release of every app together on one branch,
+     chore/weekly-app-updates (rebuilt from main), and opens or refreshes a
+     single PR,
+  4. closes older per-app update PRs (chore/scrypted-*, chore/keystone-*).
 
-It never merges anything. Set DRY_RUN=1 to only print what it would do.
+The workflow then runs the lint checks on that branch and squash-merges the PR
+only if they pass. Set DRY_RUN=1 to only print what it would do.
 """
 
 import json
@@ -283,6 +285,9 @@ def edit_keystone(c):
 
 # ---------------------------------------------------------------- git / PRs
 
+BRANCH = "chore/weekly-app-updates"
+
+
 def run(*args, check=True):
     res = subprocess.run(args, text=True, capture_output=True)
     if check and res.returncode != 0:
@@ -290,8 +295,15 @@ def run(*args, check=True):
     return res
 
 
-def prs_for(branch, state):
-    out = run("gh", "pr", "list", "--state", state, "--head", branch, "--json", "number,state").stdout
+def write_output(name, value):
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as fh:
+            fh.write(f"{name}={value}\n")
+
+
+def open_prs():
+    out = run("gh", "pr", "list", "--state", "open", "--json", "number,headRefName").stdout
     return json.loads(out or "[]")
 
 
@@ -299,76 +311,87 @@ def remote_branch_exists(branch):
     return run("git", "ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode == 0
 
 
-def close_older_prs(app, keep_branch):
-    out = run("gh", "pr", "list", "--state", "open", "--json", "number,headRefName").stdout
-    for pr in json.loads(out or "[]"):
+def close_per_app_prs():
+    """Close leftover per-app update PRs (the old one-PR-per-app layout)."""
+    for pr in open_prs():
         head = pr["headRefName"]
-        if head.startswith(f"chore/{app}-") and head != keep_branch:
-            print(f"{app}: closing superseded PR #{pr['number']} ({head})")
+        if head.startswith("chore/scrypted-") or head.startswith("chore/keystone-"):
+            print(f"closing superseded per-app PR #{pr['number']} ({head})")
             if not DRY_RUN:
                 run("gh", "pr", "close", str(pr["number"]), "--delete-branch",
-                    "--comment", f"Superseded by {keep_branch}.")
+                    "--comment", f"Superseded by the combined weekly update PR ({BRANCH}).")
 
 
-def propose(info, best, edit):
-    app = info["app"]
-    branch = f"chore/{app}-{best['version']}"
+def summary(info, best):
+    return f"{info['app'].capitalize()} {info['current']} -> {best['version']}"
 
-    done = prs_for(branch, "open") + prs_for(branch, "merged")
-    if done:
-        states = ", ".join(f"#{p['number']} {p['state']}" for p in done)
-        print(f"{app}: PR for {branch} already exists ({states}); nothing to do.")
-        close_older_prs(app, branch)
-        return
 
-    exists = remote_branch_exists(branch)
-    print(f"{app}: {'refreshing existing branch' if exists else 'creating branch'} {branch}")
+def propose(updates):
+    title = "chore: weekly app updates (" + ", ".join(
+        f"{info['app']} {best['version']}" for info, best, _ in updates) + ")"
+
     if DRY_RUN:
-        print(f"{app}: DRY_RUN, not pushing or opening a PR")
+        print(f"DRY_RUN: would push {BRANCH} and open PR: {title}")
         return
 
     run("git", "config", "user.name", "github-actions[bot]")
     run("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-    run("git", "checkout", "-B", branch, "origin/main")
-    files = edit(best)
-    run("git", "add", *files)
-    if run("git", "diff", "--cached", "--quiet", check=False).returncode == 0:
-        raise RuntimeError(f"{app}: edits produced no changes")
-    run("git", "commit", "-m", f"chore({app}): bump to {best['version']} ({best['tag']})")
-    # The branch is rebuilt from current main, so an old leftover branch is replaced.
-    run("git", "push", "--force", "origin", f"{branch}:{branch}")
+    run("git", "checkout", "-B", BRANCH, "origin/main")
 
-    released = best["released"].strftime("%Y-%m-%d %H:%M UTC")
-    notes = "\n".join(short_notes(best["notes"])) or "(no upstream release notes)"
-    body = f"""## {app.capitalize()} update
+    files = []
+    for info, best, edit in updates:
+        files += edit(best)
+    run("git", "add", *sorted(set(files)))
+    if run("git", "diff", "--cached", "--quiet", check=False).returncode == 0:
+        raise RuntimeError("edits produced no changes")
+    run("git", "commit", "-m", title)
+    # Rebuilt from current main on every run.
+    run("git", "push", "--force", "origin", f"{BRANCH}:{BRANCH}")
+
+    sections = []
+    for info, best, _ in updates:
+        released = best["released"].strftime("%Y-%m-%d %H:%M UTC")
+        notes = "\n".join(short_notes(best["notes"])) or "(no upstream release notes)"
+        sections.append(f"""### {info['app'].capitalize()}
 
 - **From:** {info['current_tag']}
 - **To:** {best['tag']}@{best['digest']}
 - **App version:** {best['version']}
 - **Upstream release date:** {released}
 - **Upstream release:** {best['url']}
-- **Cooldown:** {COOLDOWN_DAYS} days (a release is proposed only once it is at least this old)
-
-### Upstream notes
 
 ~~~
 {notes}
 ~~~
+""")
+    body = f"""## Weekly app updates
 
-Please review the digest pin and test on Umbrel before merging. **No auto-merge.**
+Only upstream releases at least {COOLDOWN_DAYS} days old are included.
+
+""" + "\n".join(sections) + """
+The workflow runs the lint and compose checks on this branch and squash-merges it if they pass. If a check fails, the PR stays open for review.
 """
-    body_file = Path(f"/tmp/pr-body-{app}.md")
+    body_file = Path("/tmp/pr-body-weekly.md")
     body_file.write_text(body)
-    run("gh", "pr", "create", "--base", "main", "--head", branch,
-        "--title", f"chore({app}): bump to {best['version']}", "--body-file", str(body_file))
-    print(f"{app}: opened PR for {branch}")
-    close_older_prs(app, branch)
+
+    existing = [pr for pr in open_prs() if pr["headRefName"] == BRANCH]
+    if existing:
+        number = existing[0]["number"]
+        run("gh", "pr", "edit", str(number), "--title", title, "--body-file", str(body_file))
+        print(f"refreshed open PR #{number} ({BRANCH})")
+    else:
+        run("gh", "pr", "create", "--base", "main", "--head", BRANCH,
+            "--title", title, "--body-file", str(body_file))
+        number = json.loads(run("gh", "pr", "view", BRANCH, "--json", "number").stdout)["number"]
+        print(f"opened PR #{number} ({BRANCH})")
+    write_output("pr_number", number)
 
 
 def main():
     apps = {"scrypted": (find_scrypted, edit_scrypted), "keystone": (find_keystone, edit_keystone)}
     selected = sys.argv[1:] or list(apps)
     failed = False
+    updates = []
     for app in selected:
         finder, edit = apps[app]
         try:
@@ -386,13 +409,30 @@ def main():
                 continue
             best = max(eligible, key=lambda c: vkey(c["version"]))
             print(f"{app}: selected {best['version']} ({best['tag']}@{best['digest']})")
-            propose(info, best, edit)
-        except Exception as exc:  # keep going with the other app, fail the job at the end
+            updates.append((info, best, edit))
+        except Exception as exc:  # keep checking the other app, fail the job at the end
             failed = True
             print(f"{app}: ERROR {exc}", file=sys.stderr)
-        finally:
-            if not DRY_RUN:
-                run("git", "checkout", "-f", "main", check=False)
+
+    write_output("pr_number", "")
+    try:
+        if failed:
+            print("an app check failed; not opening or changing the weekly PR.")
+        elif updates:
+            print("updates for this week's PR: " + "; ".join(summary(i, b) for i, b, _ in updates))
+            propose(updates)
+            close_per_app_prs()
+        else:
+            print("no eligible updates this week; no PR.")
+            stale = [pr for pr in open_prs() if pr["headRefName"] == BRANCH]
+            for pr in stale:
+                print(f"open weekly PR #{pr['number']} left as is.")
+    except Exception as exc:
+        failed = True
+        print(f"ERROR {exc}", file=sys.stderr)
+    finally:
+        if not DRY_RUN:
+            run("git", "checkout", "-f", "main", check=False)
     return 1 if failed else 0
 
 

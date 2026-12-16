@@ -29,8 +29,84 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Propose eligible updates (Scrypted, Keystone)
+      - name: Propose eligible updates in one PR (Scrypted, Keystone)
+        id: propose
         env:
           COOLDOWN_DAYS: ${{ inputs.cooldown_days || '4' }}
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/update_apps.py scrypted keystone
+
+      # Same checks as lint.yml. PRs opened with GITHUB_TOKEN do not trigger
+      # other workflows, so they run here before merging.
+      - name: Check out the update branch
+        if: steps.propose.outputs.pr_number != ''
+        run: |
+          git fetch origin chore/weekly-app-updates
+          git checkout -B chore/weekly-app-updates origin/chore/weekly-app-updates
+          git --no-pager diff --stat origin/main
+
+      - name: Install yamllint
+        if: steps.propose.outputs.pr_number != ''
+        run: pip install yamllint
+
+      - name: Lint YAML
+        id: lint
+        if: steps.propose.outputs.pr_number != ''
+        continue-on-error: true
+        run: |
+          yamllint -d "{extends: relaxed, rules: {line-length: disable, document-start: disable, comments: disable}}" \
+            umbrel-app-store.yml \
+            bordeo-scrypted/umbrel-app.yml \
+            bordeo-scrypted/docker-compose.yml \
+            bordeo-keystone/umbrel-app.yml \
+            bordeo-keystone/docker-compose.yml \
+            .github/compose.app-proxy.override.yml \
+            .github/workflows/*.yml
+
+      - name: Validate Scrypted compose
+        id: compose_scrypted
+        if: steps.propose.outputs.pr_number != ''
+        continue-on-error: true
+        env:
+          APP_DATA_DIR: /tmp/bordeo-scrypted-data
+          GATEWAY_IP: 10.21.0.1
+          DEVICE_DOMAIN_NAME: umbrel.local
+          UMBREL_ROOT: /tmp/umbrel
+        run: |
+          docker compose \
+            -f bordeo-scrypted/docker-compose.yml \
+            -f .github/compose.app-proxy.override.yml \
+            config --quiet
+          echo "Scrypted compose OK"
+
+      - name: Validate Keystone compose
+        id: compose_keystone
+        if: steps.propose.outputs.pr_number != ''
+        continue-on-error: true
+        env:
+          GATEWAY_IP: 10.21.0.1
+        run: |
+          APP_DATA_DIR="${GITHUB_WORKSPACE}/bordeo-keystone" docker compose \
+            -f bordeo-keystone/docker-compose.yml \
+            -f .github/compose.app-proxy.override.yml \
+            config --quiet
+          echo "Keystone compose OK"
+
+      - name: Merge if checks passed, otherwise leave the PR open
+        if: steps.propose.outputs.pr_number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.propose.outputs.pr_number }}
+          LINT: ${{ steps.lint.outcome }}
+          COMPOSE_SCRYPTED: ${{ steps.compose_scrypted.outcome }}
+          COMPOSE_KEYSTONE: ${{ steps.compose_keystone.outcome }}
+        run: |
+          echo "yamllint: $LINT; scrypted compose: $COMPOSE_SCRYPTED; keystone compose: $COMPOSE_KEYSTONE"
+          if [ "$LINT" = "success" ] && [ "$COMPOSE_SCRYPTED" = "success" ] && [ "$COMPOSE_KEYSTONE" = "success" ]; then
+            gh pr merge "$PR" --squash --delete-branch
+            echo "PR #$PR merged."
+          else
+            gh pr comment "$PR" --body "Checks failed (yamllint: $LINT, Scrypted compose: $COMPOSE_SCRYPTED, Keystone compose: $COMPOSE_KEYSTONE). Left open for review; not merged."
+            echo "::error::Checks failed; PR #$PR left open and not merged."
+            exit 1
+          fi

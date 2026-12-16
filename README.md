@@ -103,14 +103,14 @@ Runs **weekly** (Monday ~06:17 UTC) and on **workflow_dispatch**. The script `.g
 
 **4-day cooldown (configurable):** a release is only proposed once it has been published for at least **4 days**. Newer builds younger than the cooldown are ignored until they age. If several qualify, the newest eligible one is chosen. Override with the `cooldown_days` workflow input (default `4`).
 
-When an update qualifies, the workflow opens a PR per app on branch `chore/<app>-<version>` (using `GITHUB_TOKEN` only: `contents: write`, `pull-requests: write`) that:
+When at least one update qualifies, the workflow puts all eligible updates together on one branch, `chore/weekly-app-updates`, rebuilt from `main` on every run, and opens (or refreshes) a single PR (using `GITHUB_TOKEN` only: `contents: write`, `pull-requests: write`). For each app the PR:
 
 - bumps the image tag **and** sha256 digest in the app's `docker-compose.yml`
 - bumps `version` and refreshes `releaseNotes` in the app's `umbrel-app.yml`
 
-If the branch for that version already exists but has no open or merged PR, it is rebuilt from `main` and the PR is opened. If a newer version is proposed, older open `chore/<app>-*` PRs are closed and their branches deleted.
+Older open per-app update PRs (`chore/scrypted-*`, `chore/keystone-*`) are closed and their branches deleted.
 
-There is **no auto-merge**: the owner reviews and merges.
+**Auto-merge:** PRs opened with `GITHUB_TOKEN` do not trigger other workflows, so the same job then runs the checks from `lint.yml` (yamllint and `docker compose config` for both apps) on the update branch. If they all pass, it squash-merges the PR and deletes the branch (`gh pr merge --squash --delete-branch`). If any check fails, the PR stays open for review and the workflow run fails.
 
 ## Layout
 
