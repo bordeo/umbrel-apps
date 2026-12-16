@@ -94,18 +94,23 @@ the app.
 
 On pull requests and pushes: YAML syntax check + `docker compose config` with dummy Umbrel env vars.
 
-### Scrypted update checker (`.github/workflows/update-scrypted.yml`)
+### App update checker (`.github/workflows/update-apps.yml`)
 
-Runs **daily** and on **workflow_dispatch**. It looks for a newer stable `koush/scrypted` image of the same flavour (e.g. `-noble-full`) on Docker Hub (and cross-checks GitHub releases on `koush/scrypted`), skipping pre-releases / betas.
+Runs **weekly** (Monday ~06:17 UTC) and on **workflow_dispatch**. The script `.github/scripts/update_apps.py` checks two apps:
 
-**4-day cooldown (configurable):** a release is only proposed once it has been published for at least **4 days** (Docker Hub tag `last_updated` and/or GitHub `published_at`). Newer builds younger than the cooldown are ignored until they age. If several qualify, the newest that is ≥ cooldown days old is chosen. Override with the `cooldown_days` workflow input / `COOLDOWN_DAYS` env (default `4`).
+- **Scrypted**: newer stable `koush/scrypted` images of the same flavour (e.g. `-noble-full`) on Docker Hub, cross-checked with GitHub releases on `koush/scrypted`.
+- **Keystone**: newer stable `X.Y.Z` tags of `ghcr.io/seearms/keystone-aio` (no `-intel`/`-cuda`, no pre-releases), pinned by the index digest. The release date is the GitHub release `published_at` on `seeARMS/keystone`, or the image creation time if there is no release.
 
-When an update qualifies, the workflow opens a PR (using `GITHUB_TOKEN` only: `contents: write`, `pull-requests: write`) that:
+**4-day cooldown (configurable):** a release is only proposed once it has been published for at least **4 days**. Newer builds younger than the cooldown are ignored until they age. If several qualify, the newest eligible one is chosen. Override with the `cooldown_days` workflow input (default `4`).
 
-- bumps the image tag **and** sha256 digest in `bordeo-scrypted/docker-compose.yml`
-- bumps `version` and refreshes `releaseNotes` in `bordeo-scrypted/umbrel-app.yml`
+When an update qualifies, the workflow opens a PR per app on branch `chore/<app>-<version>` (using `GITHUB_TOKEN` only: `contents: write`, `pull-requests: write`) that:
 
-There is **no auto-merge** — the owner reviews and merges.
+- bumps the image tag **and** sha256 digest in the app's `docker-compose.yml`
+- bumps `version` and refreshes `releaseNotes` in the app's `umbrel-app.yml`
+
+If the branch for that version already exists but has no open or merged PR, it is rebuilt from `main` and the PR is opened. If a newer version is proposed, older open `chore/<app>-*` PRs are closed and their branches deleted.
+
+There is **no auto-merge**: the owner reviews and merges.
 
 ## Layout
 
@@ -117,7 +122,9 @@ bordeo-scrypted/
   data/.gitkeep
 .github/workflows/
   lint.yml
-  update-scrypted.yml
+  update-apps.yml
+.github/scripts/
+  update_apps.py
 ```
 
 Follows the [Umbrel community app store template](https://github.com/getumbrel/umbrel-community-app-store).

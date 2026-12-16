@@ -1,0 +1,36 @@
+name: Update apps
+
+on:
+  schedule:
+    # Weekly, Monday ~06:17 UTC (07:17 CET / 08:17 CEST)
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      cooldown_days:
+        description: "Minimum age in days before proposing a release"
+        required: false
+        default: "4"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-apps
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Propose eligible updates (Scrypted, Keystone)
+        env:
+          COOLDOWN_DAYS: ${{ inputs.cooldown_days || '4' }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/update_apps.py scrypted keystone
